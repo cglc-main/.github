@@ -2,6 +2,7 @@
 # from the cluster (infra: clusters/prod/flux-system/renovate.yaml), because GitHub drops most scheduled runs of this
 # workflow; the schedule below is only a fallback. Also runs at once when an app has published a release (its release
 # workflow dispatches this one), so a new version reaches infra within minutes. Policy: renovate/default.json.
+# The app's private key is a secret of the environment `bot`, which only runs on main.
 name: renovate
 
 on:
@@ -29,6 +30,7 @@ permissions:
 jobs:
   renovate:
     runs-on: ubuntu-26.04
+    environment: bot
     steps:
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3

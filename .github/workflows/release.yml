@@ -1,6 +1,14 @@
 # Reusable: cut a release from the commits on main since the last one (Conventional Commits, semantic-release):
 # a tag vX.Y.Z and a GitHub Release with the changelog. Nothing is committed back. Callers build their images for the
 # version in the outputs (docs: delivery.md).
+#
+# The tag is pushed and the Release created by the GitHub App cglc-auto-bot, not GITHUB_TOKEN: only the bot may create
+# v* tags (rulesets/tags-create.json), and its key is a secret of the caller's environment `bot`, which only runs on
+# main. A workflow on any other branch therefore cannot cut a release. The caller passes the secret by name:
+#
+#   uses: cglc-main/.github/.github/workflows/release.yml@<sha>
+#   secrets:
+#     BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
 name: release
 
 on:
@@ -10,6 +18,10 @@ on:
         description: The commit to release (main's head when the tests passed)
         type: string
         required: true
+    secrets:
+      BOT_PRIVATE_KEY:
+        description: The private key of cglc-auto-bot (the environment bot's secret)
+        required: true
     outputs:
       released:
         value: ${{ jobs.release.outputs.released }}
@@ -17,21 +29,29 @@ on:
         value: ${{ jobs.release.outputs.version }}
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-26.04
+    environment: bot
     outputs:
       released: ${{ steps.semrel.outputs.new_release_published }}
       version: ${{ steps.semrel.outputs.new_release_version }}
     steps:
+      # A token for this repository only, allowed to push the tag and create the Release, nothing else.
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          app-id: ${{ vars.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.sha }}
           fetch-depth: 0
+          # Otherwise git keeps GITHUB_TOKEN and semantic-release pushes the tag with it, which the ruleset refuses.
+          persist-credentials: false
       - name: Configuration
         run: |
           cat > .releaserc.json <<'JSON'
@@ -50,4 +70,4 @@ jobs:
         with:
           semantic_version: 26
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
