@@ -8,6 +8,7 @@
 #
 #   scripts/apply-rulesets.sh                 every repository, asks before each change
 #   scripts/apply-rulesets.sh infra auth      only these repositories
+#   scripts/apply-rulesets.sh --ruleset main  only this ruleset (repeatable; names as in repos.json)
 #   scripts/apply-rulesets.sh --dry-run       print the diffs, change nothing
 #   scripts/apply-rulesets.sh --yes           do not ask
 #
@@ -21,12 +22,23 @@ SPEC="$ROOT/rulesets"
 dry_run=false
 assume_yes=false
 repos=()
-for arg in "$@"; do
+only=()
+while [ $# -gt 0 ]; do
+  arg=$1
+  shift
   case "$arg" in
+    --ruleset)
+      [ $# -gt 0 ] || {
+        echo "--ruleset needs a name" >&2
+        exit 2
+      }
+      only+=("$1")
+      shift
+      ;;
     --dry-run) dry_run=true ;;
     --yes | -y) assume_yes=true ;;
     -h | --help)
-      sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     -*)
@@ -100,6 +112,9 @@ for repo in "${repos[@]}"; do
   gh api "repos/$ORG/$repo/rulesets?includes_parents=false" >"$tmp/list.json"
 
   for name in "${names[@]}"; do
+    if [ ${#only[@]} -gt 0 ] && ! printf '%s\n' "${only[@]}" | grep -qxF -- "$name"; then
+      continue
+    fi
     wanted "$repo" "$name" >"$tmp/wanted.json"
     rs_name=$(jq -r .name "$tmp/wanted.json")
     rs_target=$(jq -r .target "$tmp/wanted.json")
