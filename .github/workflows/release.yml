@@ -4,7 +4,14 @@
 #
 # The tag is pushed and the Release created by the GitHub App cglc-auto-bot, not GITHUB_TOKEN: only the bot may create
 # v* tags (rulesets/tags-create.json), and its key is a secret of the caller's environment `bot`, which only runs on
-# main. A workflow on any other branch therefore cannot cut a release. The caller passes the secret by name:
+# main. A workflow on any other branch therefore cannot cut a release.
+#
+# The job below runs in `bot`, so it reads the environment's secret: an environment secret takes precedence over the
+# value the caller passes. GitHub still wants the caller to pass the secret by name, or it is empty here (docs:
+# "Using inputs and secrets in a reusable workflow"); a calling job has no environment, so what it passes is empty
+# once there is no repository or organization secret of that name. The secret is therefore not required (a required
+# secret that arrives empty can stop the run at startup, and `required` never checks the value the job will read), and
+# the job checks the key itself before it releases:
 #
 #   uses: cglc-main/.github/.github/workflows/release.yml@<sha>
 #   secrets:
@@ -20,8 +27,9 @@ on:
         required: true
     secrets:
       BOT_PRIVATE_KEY:
-        description: The private key of cglc-auto-bot (the environment bot's secret)
-        required: true
+        description: The private key of cglc-auto-bot; the job reads the environment bot's secret of that name
+        # Not required: the caller's value is empty without an org or repository secret, and the job checks the key.
+        required: false
     outputs:
       released:
         value: ${{ jobs.release.outputs.released }}
@@ -39,6 +47,16 @@ jobs:
       released: ${{ steps.semrel.outputs.new_release_published }}
       version: ${{ steps.semrel.outputs.new_release_version }}
     steps:
+      # Without the key no release can be cut: stop here with a reason rather than fail later inside the token action.
+      - name: Bot key
+        env:
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -z "$BOT_PRIVATE_KEY" ]; then
+            msg="BOT_PRIVATE_KEY is empty: it must be a secret of the environment bot in ${GITHUB_REPOSITORY},"
+            echo "::error title=No bot key::${msg} and the calling job must pass it by name (secrets: BOT_PRIVATE_KEY)."
+            exit 1
+          fi
       # A token for this repository only, allowed to push the tag and create the Release, nothing else.
       - id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
