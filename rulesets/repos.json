@@ -1,22 +1,22 @@
 {
   "docs": {
     "required_status_checks": ["lychee"],
-    "rulesets": ["main"]
+    "rulesets": ["main", "bot-branches"]
   },
   "infra": {
     "required_status_checks": ["manifests", "tofu", "workflows"],
-    "rulesets": ["main"]
+    "rulesets": ["main", "bot-branches"]
   },
   "bulbashenko.com": {
     "required_status_checks": ["check", "build", "media", "title / title"],
-    "rulesets": ["main", "tags-create", "tags-protect"]
+    "rulesets": ["main", "tags-create", "tags-protect", "bot-branches"]
   },
   "auth": {
     "required_status_checks": ["ui", "e2e", "title / title"],
-    "rulesets": ["main", "tags-create", "tags-protect"]
+    "rulesets": ["main", "tags-create", "tags-protect", "bot-branches"]
   },
   ".github": {
     "required_status_checks": [],
-    "rulesets": ["main"]
+    "rulesets": ["main", "bot-branches"]
   }
 }
