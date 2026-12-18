@@ -69,6 +69,22 @@
         "dockerfile"
       ],
       "semanticCommitType": "fix"
+    },
+    {
+      "description": "Our own reusable workflows (cglc-main/.github) wait for a person: a new version can change what a caller must pass (the release workflow began to require BOT_PRIVATE_KEY, and the automerged pins broke the releases of auth and bulbashenko.com, 2026-12). Update the callers in the same PR, then merge.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "cglc-main/.github"
+      ],
+      "automerge": false,
+      "addLabels": [
+        "shared-workflow"
+      ],
+      "prBodyNotes": [
+        ":warning: A new version of our reusable workflows: read the diff for new inputs or secrets and change the callers in this PR before merging."
+      ]
     }
   ],
   "vulnerabilityAlerts": {
